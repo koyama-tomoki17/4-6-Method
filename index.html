@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>4:6 Method Coffee Brewer</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Cinzel, Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+            display: ['Cinzel', 'serif'],
+          },
+          colors: {
+            espresso: {
+              950: '#140E0C',
+              900: '#1C1411',
+              800: '#271C18',
+              700: '#362721',
+              600: '#4A362E',
+            },
+            cream: {
+              50: '#FDFBF7',
+              100: '#F7F1E8',
+              200: '#E8DEC8',
+              300: '#CBBBA0',
+              400: '#9E8C72',
+            },
+            caramel: {
+              400: '#FBBF24',
+              500: '#D97706',
+              600: '#B45309',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* 1画面固定・スクロール完全防止・タップハイライト抑制 */
+    html, body {
+      height: 100dvh;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background-color: #140E0C;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+  </style>
+</head>
+<body class="flex items-center justify-center text-cream-100 font-sans antialiased">
+
+  <!-- メインコンテナ（スマホ幅 max-w-[430px]・画面高 100dvh にフィット） -->
+  <div class="w-full max-w-[430px] h-[100dvh] bg-espresso-900 sm:border-x sm:border-espresso-700/60 flex flex-col justify-between px-4 py-3 sm:py-4 shadow-2xl overflow-hidden">
+
+    <!-- 1. ヘッダー：タイトル・合計湯量・ミュートボタン -->
+    <header class="flex items-center justify-between shrink-0 pb-1">
+      <div>
+        <h1 class="font-display text-xl sm:text-2xl font-extrabold tracking-[0.16em] uppercase text-cream-50 leading-none flex items-center gap-1.5">
+          <span class="inline-block w-2 h-2 rounded-full bg-caramel-500 shadow-[0_0_8px_rgba(217,119,6,0.8)]"></span>
+          <span>4<span class="text-caramel-400">:</span>6 METHOD</span>
+        </h1>
+        <p class="text-xs sm:text-sm font-medium text-cream-300 tracking-wide mt-1.5 flex items-baseline">
+          <span>湯量の合計：</span>
+          <span id="total-water" class="text-caramel-400 font-mono text-base sm:text-lg font-bold leading-none">300</span>
+          <span class="text-xs font-semibold text-cream-200 ml-0.5">g</span>
+        </p>
+      </div>
+
+      <!-- サウンドミュート切替ボタン -->
+      <button id="mute-btn" type="button" aria-label="通知音の切り替え"
+        class="p-2.5 rounded-xl bg-espresso-800 hover:bg-espresso-700 active:scale-95 border border-espresso-700/80 text-cream-200 transition-all flex items-center gap-1.5">
+        <!-- 音ありアイコン -->
+        <svg id="icon-sound-on" class="w-5 h-5 text-caramel-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+        </svg>
+        <!-- ミュートアイコン -->
+        <svg id="icon-sound-off" class="w-5 h-5 text-cream-400 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+        </svg>
+      </button>
+    </header>
+
+    <!-- 2. 設定項目（コンパクトなセグメントコントロール） -->
+    <section class="bg-espresso-800/90 border border-espresso-700/70 rounded-2xl p-2.5 shrink-0 space-y-2 shadow-inner">
+      <!-- ① 豆の量 -->
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs font-medium text-cream-300 w-14 shrink-0 pl-1">豆の量</span>
+        <div class="grid grid-cols-2 gap-1 bg-espresso-950/80 p-1 rounded-xl flex-1" role="group" aria-label="豆の量">
+          <button type="button" data-setting="beans" data-value="20"
+            class="seg-btn py-1 text-xs font-semibold rounded-lg transition-all bg-caramel-500 text-espresso-950 shadow">
+            20g
+          </button>
+          <button type="button" data-setting="beans" data-value="25"
+            class="seg-btn py-1 text-xs font-semibold rounded-lg transition-all text-cream-300 hover:text-cream-50">
+            25g
+          </button>
+        </div>
+      </div>
+
+      <!-- ② 味わい -->
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs font-medium text-cream-300 w-14 shrink-0 pl-1">味わい</span>
+        <div class="grid grid-cols-3 gap-1 bg-espresso-950/80 p-1 rounded-xl flex-1" role="group" aria-label="味わい">
+          <button type="button" data-setting="taste" data-value="basic"
+            class="seg-btn py-1 text-xs font-semibold rounded-lg transition-all bg-caramel-500 text-espresso-950 shadow">
+            基本
+          </button>
+          <button type="button" data-setting="taste" data-value="acid"
+            class="seg-btn py-1 text-xs font-semibold rounded-lg transition-all text-cream-300 hover:text-cream-50">
+            酸味
+          </button>
+          <button type="button" data-setting="taste" data-value="sweet"
+            class="seg-btn py-1 text-xs font-semibold rounded-lg transition-all text-cream-300 hover:text-cream-50">
+            甘味
+          </button>
+        </div>
+      </div>
+
+      <!-- ③ 濃さ -->
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs font-medium text-cream-300 w-14 shrink-0 pl-1">濃さ</span>
+        <div class="grid grid-cols-3 gap-1 bg-espresso-950/80 p-1 rounded-xl flex-1" role="group" aria-label="濃さ">
+          <button type="button" data-setting="strength" data-value="basic"
+            class="seg-btn py-1 text-xs font-semibold rounded-lg transition-all bg-caramel-500 text-espresso-950 shadow">
+            基本
+          </button>
+          <button type="button" data-setting="strength" data-value="light"
+            class="seg-btn py-1 text-xs font-semibold rounded-lg transition-all text-cream-300 hover:text-cream-50">
+            薄め
+          </button>
+          <button type="button" data-setting="strength" data-value="lighter"
+            class="seg-btn py-1 text-xs font-semibold rounded-lg transition-all text-cream-300 hover:text-cream-50">
+            さらに薄め
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. お湯を注ぐ時間と湯量の表示リスト（5行分の高さを確保してレイアウト安定化） -->
+    <section class="bg-espresso-800/60 border border-espresso-700/60 rounded-2xl px-3 py-2 shrink-0">
+      <ul id="recipe-list" class="flex flex-col justify-center space-y-1 min-h-[136px]">
+        <!-- JSで動的に生成 -->
+      </ul>
+    </section>
+
+    <!-- 4. 円形タイマー（残りスペースに合わせて柔軟にスケーリング） -->
+    <section class="flex-1 min-h-0 flex items-center justify-center relative py-1">
+      <div class="relative h-full max-h-[245px] aspect-square flex items-center justify-center">
+        <!-- SVG サークルタイマー (viewBox 260x260) -->
+        <svg id="timer-svg" viewBox="0 0 260 260" class="w-full h-full overflow-visible">
+          <!-- 背景トラックリング -->
+          <circle cx="130" cy="130" r="96" fill="none" stroke="#271C18" stroke-width="10" />
+          <circle cx="130" cy="130" r="96" fill="none" stroke="#362721" stroke-width="1" stroke-dasharray="2 4" />
+
+          <!-- 進捗プログレスリング（12時位置スタートのため -90度回転） -->
+          <circle id="progress-ring" cx="130" cy="130" r="96" fill="none"
+            stroke="#D97706" stroke-width="10" stroke-linecap="round"
+            transform="rotate(-90 130 130)"
+            stroke-dasharray="603.19" stroke-dashoffset="603.19"
+            class="transition-colors duration-300" />
+
+          <!-- 円周上の注湯タイミングマーカー・時間ラベル配置レイヤー -->
+          <g id="timer-markers"></g>
+        </svg>
+
+        <!-- 中央デジタル時間＆ステップガイド表示 -->
+        <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none px-6 text-center">
+          <span id="timer-phase-badge" class="text-[10px] font-semibold tracking-wider uppercase px-2 py-0.5 rounded-full bg-espresso-800 text-caramel-400 border border-espresso-700 mb-1">
+            READY
+          </span>
+          <div id="timer-display" class="text-2xl sm:text-[26px] font-bold font-mono tracking-tight text-cream-200 leading-none">
+            0:00
+          </div>
+          <!-- 現在の目標累計湯量（ぱっと見てわかるように大きく強調表示） -->
+          <div id="timer-target-display" class="mt-1.5 flex items-baseline justify-center gap-1 leading-none">
+            <span class="text-[11px] font-bold text-cream-400">目標</span>
+            <span id="timer-target-grams" class="text-4xl sm:text-[42px] font-extrabold font-mono text-caramel-400 tracking-tight drop-shadow-[0_2px_8px_rgba(251,191,36,0.25)]">60</span>
+            <span class="text-base font-bold text-caramel-400">g</span>
+          </div>
+          <p id="timer-guide" class="text-[11px] font-medium text-cream-300 mt-1.5 line-clamp-1">
+            スタート3秒後に1回目を開始
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. 操作ボタン（スタート/一時停止・リセット） -->
+    <footer class="grid grid-cols-3 gap-2.5 shrink-0 pt-1">
+      <button id="reset-btn" type="button"
+        class="col-span-1 py-3.5 rounded-2xl bg-espresso-800 hover:bg-espresso-700 active:scale-[0.98] border border-espresso-700 text-cream-200 font-semibold text-sm transition-all">
+        リセット
+      </button>
+      <button id="start-pause-btn" type="button"
+        class="col-span-2 py-3.5 rounded-2xl bg-caramel-500 hover:bg-caramel-400 active:scale-[0.98] text-espresso-950 font-bold text-base shadow-lg shadow-caramel-600/20 transition-all">
+        スタート
+      </button>
+    </footer>
+
+  </div>
+
+  <script>
+    /**
+     * 4:6メソッド ハンドドリップ抽出アプリ ロジック
+     */
+    (() => {
+      // --- 定数・レシピ設定データ ---
+      const TARGET_SECONDS = 210; // 基準時間：3分30秒（210秒）
+      const CIRCLE_RADIUS = 96;
+      const CIRCLE_CIRCUMFERENCE = 2 * Math.PI * CIRCLE_RADIUS; // 約 603.1857
+
+      // 注湯タイミング定義（秒）
+      const POUR_TIMES = [
+        { step: 1, sec: 0,   label: '0:00' },
+        { step: 2, sec: 40,  label: '0:40' },
+        { step: 3, sec: 90,  label: '1:30' },
+        { step: 4, sec: 130, label: '2:10' },
+        { step: 5, sec: 160, label: '2:40' }
+      ];
+
+      // --- アプリ状態 ---
+      const state = {
+        beans: '20',       // '20' | '25'
+        taste: 'basic',    // 'basic' | 'acid' | 'sweet'
+        strength: 'basic', // 'basic' | 'light' | 'lighter'
+        isRunning: false,
+        countdownMs: 0,    // スタート前の3秒インターバル残り時間（ms）
+        elapsedMs: 0,
+        lastTimestamp: null,
+        rafId: null,
+        isMuted: false,
+        triggeredSteps: new Set() // 通知音を鳴らしたステップ管理
+      };
+
+      // --- DOM要素の取得 ---
+      const totalWaterEl = document.getElementById('total-water');
+      const recipeListEl = document.getElementById('recipe-list');
+      const timerMarkersEl = document.getElementById('timer-markers');
+      const progressRingEl = document.getElementById('progress-ring');
+      const timerDisplayEl = document.getElementById('timer-display');
+      const timerTargetGramsEl = document.getElementById('timer-target-grams');
+      const timerPhaseBadgeEl = document.getElementById('timer-phase-badge');
+      const timerGuideEl = document.getElementById('timer-guide');
+      const startPauseBtn = document.getElementById('start-pause-btn');
+      const resetBtn = document.getElementById('reset-btn');
+      const muteBtn = document.getElementById('mute-btn');
+      const iconSoundOn = document.getElementById('icon-sound-on');
+      const iconSoundOff = document.getElementById('icon-sound-off');
+      const segButtons = document.querySelectorAll('.seg-btn');
+
+      // --- Screen Wake Lock API（タイマー中の画面スリープ防止） ---
+      let wakeLock = null;
+
+      async function requestWakeLock() {
+        try {
+          if ('wakeLock' in navigator && !wakeLock) {
+            wakeLock = await navigator.wakeLock.request('screen');
+            wakeLock.addEventListener('release', () => {
+              wakeLock = null;
+            });
+          }
+        } catch (err) {
+          // バッテリー残量低下や非対応ブラウザ時はエラーを無視して継続
+        }
+      }
+
+      async function releaseWakeLock() {
+        try {
+          if (wakeLock) {
+            await wakeLock.release();
+            wakeLock = null;
+          }
+        } catch (err) {
+          wakeLock = null;
+        }
+      }
+
+      // 別アプリから戻ってきた際、タイマー稼働中なら再取得する
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && state.isRunning) {
+          requestWakeLock();
+        }
+      });
+
+      // --- Web Audio API（外部URL不要のソフトな通知チャイム） ---
+      let audioCtx = null;
+
+      function initAudio() {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) {
+            audioCtx = new AudioContextClass();
+          }
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+      }
+
+      function playChime(isFinish = false) {
+        if (state.isMuted) return;
+        try {
+          initAudio();
+          if (!audioCtx) return;
+
+          const now = audioCtx.currentTime;
+          // 聞き取りやすい倍音ブレンド（基音＋1オクターブ上）＆音量を大幅アップ
+          const notes = isFinish ? [587.33, 880, 1174.66] : [659.25, 987.77];
+          notes.forEach((freq, idx) => {
+            const delay = isFinish ? idx * 0.13 : idx * 0.08;
+            const osc = audioCtx.createOscillator();
+            const overtone = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now + delay);
+
+            overtone.type = 'sine';
+            overtone.frequency.setValueAtTime(freq * 2, now + delay);
+
+            const overtoneGain = audioCtx.createGain();
+            overtoneGain.gain.setValueAtTime(0.35, now + delay);
+
+            gain.gain.setValueAtTime(0.001, now + delay);
+            gain.gain.exponentialRampToValueAtTime(0.55, now + delay + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + delay + 0.55);
+
+            osc.connect(gain);
+            overtone.connect(overtoneGain);
+            overtoneGain.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            osc.start(now + delay);
+            overtone.start(now + delay);
+            osc.stop(now + delay + 0.56);
+            overtone.stop(now + delay + 0.56);
+          });
+        } catch (e) {
+          // 音声再生ブロック時は無視してタイマー動作を継続
+        }
+      }
+
+      // --- 4:6メソッド 湯量計算ロジック ---
+      function calculateRecipe() {
+        const is20g = state.beans === '20';
+        const total = is20g ? 300 : 375;
+
+        // 1回目・2回目（「豆の量」×「味わい」）
+        let firstTwo = [];
+        if (is20g) {
+          if (state.taste === 'basic') firstTwo = [60, 60];
+          else if (state.taste === 'acid') firstTwo = [70, 50];
+          else firstTwo = [50, 70]; // sweet
+        } else {
+          if (state.taste === 'basic') firstTwo = [75, 75];
+          else if (state.taste === 'acid') firstTwo = [85, 65];
+          else firstTwo = [75, 85]; // sweet
+        }
+
+        // 3回目〜5回目（「豆の量」×「濃さ」）
+        let latter = [];
+        if (is20g) {
+          if (state.strength === 'basic') latter = [60, 60, 60];
+          else if (state.strength === 'light') latter = [90, 90];
+          else latter = [180]; // lighter
+        } else {
+          // 後半の合計湯量を自動算出（甘味で前半160gの場合は残り215gを分割）
+          const remaining = total - (firstTwo[0] + firstTwo[1]);
+          if (state.strength === 'basic') {
+            if (remaining === 225) latter = [75, 75, 75];
+            else latter = [70, 70, 75];
+          } else if (state.strength === 'light') {
+            const half = Math.floor(remaining / 2);
+            latter = [half, remaining - half];
+          } else {
+            latter = [remaining]; // lighter
+          }
+        }
+
+        const amounts = [...firstTwo, ...latter];
+        let cumulative = 0;
+
+        const steps = amounts.map((amount, index) => {
+          cumulative += amount;
+          const timing = POUR_TIMES[index];
+          return {
+            step: timing.step,
+            sec: timing.sec,
+            timeLabel: timing.label,
+            amount,
+            cumulative
+          };
+        });
+
+        return { total, steps };
+      }
+
+      // --- 時間フォーマット（分:秒） ---
+      function formatTime(totalSec) {
+        const mins = Math.floor(totalSec / 60);
+        const secs = totalSec % 60;
+        return `${mins}:${String(secs).padStart(2, '0')}`;
+      }
+
+      // --- 現在の経過秒数からアクティブな注湯ステップ番号を取得 ---
+      function getCurrentStepNumber(currentSec, steps) {
+        if (!state.isRunning && state.elapsedMs === 0) return null;
+        let activeStep = 1;
+        for (const s of steps) {
+          if (currentSec >= s.sec) {
+            activeStep = s.step;
+          }
+        }
+        return activeStep;
+      }
+
+      // --- レシピリストと円周マーカーの描画 ---
+      function renderRecipeAndMarkers() {
+        const { total, steps } = calculateRecipe();
+        totalWaterEl.textContent = total;
+
+        const currentSec = Math.floor(state.elapsedMs / 1000);
+        const activeStepNum = getCurrentStepNumber(currentSec, steps);
+
+        // 1. レシピリスト描画（累計湯量 + その回で注ぐ量をカッコ書きで併記）
+        recipeListEl.innerHTML = steps.map((item) => {
+          const isCurrent = activeStepNum === item.step;
+          const isPast = activeStepNum !== null && item.step < activeStepNum;
+
+          let rowClass = 'border-transparent text-cream-100';
+          let amountColor = 'text-cream-50';
+          if (isCurrent) {
+            rowClass = 'bg-caramel-500/20 border-caramel-500/70 text-cream-50 shadow-sm';
+            amountColor = 'text-caramel-400';
+          } else if (isPast) {
+            rowClass = 'border-transparent text-cream-400/70';
+            amountColor = 'text-cream-400/80';
+          }
+
+          return `
+            <li data-step-row="${item.step}"
+              class="flex items-center justify-between px-3 py-1.5 rounded-lg border text-xs sm:text-[13px] transition-colors duration-200 ${rowClass}">
+              <div class="flex items-center gap-2 font-medium">
+                <span class="w-1.5 h-1.5 rounded-full ${isCurrent ? 'bg-caramel-400 animate-pulse' : 'bg-espresso-600'}"></span>
+                <span>${item.step}回目（<span class="font-mono">${item.timeLabel}</span>）</span>
+              </div>
+              <div class="flex items-baseline gap-1 font-mono">
+                <strong class="text-sm sm:text-[15px] font-bold ${amountColor}">${item.cumulative}g</strong>
+                <span class="text-[11px] font-medium opacity-75">(+${item.amount}g)</span>
+              </div>
+            </li>
+          `;
+        }).join('');
+
+        // 2. サークルタイマー円周上のタイミング目印を描画
+        const cx = 130;
+        const cy = 130;
+        const r = CIRCLE_RADIUS;
+        let markersSvg = '';
+
+        // ゴール基準（3:30 = 210秒）の目印も12時位置の少し左に表示
+        const allMarkers = [
+          ...steps.map(s => ({ sec: s.sec, label: s.timeLabel, isGoal: false })),
+          { sec: TARGET_SECONDS, label: '3:30', isGoal: true }
+        ];
+
+        allMarkers.forEach((m) => {
+          // 12時位置（-90度）を起点に時計回りの角度を算出
+          const angleDeg = (m.sec / TARGET_SECONDS) * 360 - 90;
+          const angleRad = (angleDeg * Math.PI) / 180;
+
+          // リング上のドット座標
+          const dotX = cx + r * Math.cos(angleRad);
+          const dotY = cy + r * Math.sin(angleRad);
+
+          // 0:00 と 3:30 が12時付近で重ならないようラベル位置を微調整
+          let labelAngleDeg = angleDeg;
+          if (m.sec === 0) labelAngleDeg = -81;
+          if (m.isGoal) labelAngleDeg = -101;
+          const labelRad = (labelAngleDeg * Math.PI) / 180;
+
+          const labelR = r + 19;
+          const labelX = cx + labelR * Math.cos(labelRad);
+          const labelY = cy + labelR * Math.sin(labelRad);
+
+          const dotFill = m.isGoal ? '#10B981' : '#FBBF24';
+          const textFill = m.isGoal ? '#6EE7B7' : '#CBBBA0';
+
+          markersSvg += `
+            <g>
+              <circle cx="${dotX.toFixed(2)}" cy="${dotY.toFixed(2)}" r="4"
+                fill="${dotFill}" stroke="#1C1411" stroke-width="1.5" />
+              <text x="${labelX.toFixed(2)}" y="${labelY.toFixed(2)}"
+                fill="${textFill}" font-size="9.5" font-family="JetBrains Mono, monospace" font-weight="600"
+                text-anchor="middle" dominant-baseline="middle">
+                ${m.label}
+              </text>
+            </g>
+          `;
+        });
+
+        timerMarkersEl.innerHTML = markersSvg;
+        updateTimerVisuals();
+      }
+
+      // --- タイマー表示・プログレスリング・ガイドのリアルタイム更新 ---
+      function updateTimerVisuals() {
+        const totalSecFloat = state.elapsedMs / 1000;
+        const currentSec = Math.floor(totalSecFloat);
+        const { steps } = calculateRecipe();
+
+        // スタート前の3秒インターバル（カウントダウン）中の表示
+        if (state.countdownMs > 0) {
+          const remainSec = Math.ceil(state.countdownMs / 1000);
+          progressRingEl.setAttribute('stroke', '#FBBF24');
+          progressRingEl.style.strokeDasharray = `${CIRCLE_CIRCUMFERENCE}`;
+          progressRingEl.style.strokeDashoffset = `${CIRCLE_CIRCUMFERENCE}`;
+
+          timerPhaseBadgeEl.textContent = state.isRunning ? 'STANDBY' : 'PAUSED';
+          timerPhaseBadgeEl.className = 'text-[10px] font-semibold tracking-wider uppercase px-2 py-0.5 rounded-full bg-amber-950/90 text-caramel-400 border border-caramel-500/60 mb-1';
+          timerDisplayEl.textContent = `-${remainSec}`;
+          if (steps[0]) {
+            timerTargetGramsEl.textContent = steps[0].cumulative;
+            timerGuideEl.textContent = `まもなく1回目（+${steps[0].amount}g）`;
+          }
+          return;
+        }
+
+        // デジタル時間更新
+        timerDisplayEl.textContent = formatTime(currentSec);
+
+        // プログレスリング更新（210秒で100%）
+        const ratio = Math.min(totalSecFloat / TARGET_SECONDS, 1);
+        const offset = CIRCLE_CIRCUMFERENCE * (1 - ratio);
+        progressRingEl.style.strokeDasharray = `${CIRCLE_CIRCUMFERENCE}`;
+        progressRingEl.style.strokeDashoffset = `${offset}`;
+
+        // 3分30秒（210秒）超過時のカラー＆バッジ演出
+        if (currentSec >= TARGET_SECONDS) {
+          progressRingEl.setAttribute('stroke', '#10B981');
+          timerPhaseBadgeEl.textContent = currentSec === TARGET_SECONDS ? 'FINISH' : 'OVERTIME';
+          timerPhaseBadgeEl.className = 'text-[10px] font-semibold tracking-wider uppercase px-2 py-0.5 rounded-full bg-emerald-950/90 text-emerald-400 border border-emerald-700/70 mb-1';
+        } else if (state.isRunning || state.elapsedMs > 0) {
+          progressRingEl.setAttribute('stroke', '#D97706');
+          timerPhaseBadgeEl.textContent = state.isRunning ? 'BREWING' : 'PAUSED';
+          timerPhaseBadgeEl.className = 'text-[10px] font-semibold tracking-wider uppercase px-2 py-0.5 rounded-full bg-espresso-800 text-caramel-400 border border-espresso-700 mb-1';
+        } else {
+          progressRingEl.setAttribute('stroke', '#D97706');
+          timerPhaseBadgeEl.textContent = 'READY';
+          timerPhaseBadgeEl.className = 'text-[10px] font-semibold tracking-wider uppercase px-2 py-0.5 rounded-full bg-espresso-800 text-caramel-400 border border-espresso-700 mb-1';
+        }
+
+        // ステップガイドテキスト＆現在の目標合計湯量＆リスト行ハイライト更新
+        if (!state.isRunning && state.elapsedMs === 0) {
+          if (steps[0]) {
+            timerTargetGramsEl.textContent = steps[0].cumulative;
+            timerGuideEl.textContent = `1回目：+${steps[0].amount}g 注ぐ`;
+          }
+        } else {
+          const activeStepNum = getCurrentStepNumber(currentSec, steps);
+          const stepObj = steps.find(s => s.step === activeStepNum) || steps[steps.length - 1];
+
+          // いま注いで達するべき合計湯量を中央に大きく表示
+          timerTargetGramsEl.textContent = stepObj.cumulative;
+
+          if (currentSec >= TARGET_SECONDS) {
+            timerGuideEl.textContent = '抽出完了目安（落ち切り待ち）';
+          } else {
+            const nextStepObj = steps.find(s => s.step === activeStepNum + 1);
+            if (nextStepObj) {
+              timerGuideEl.textContent = `${stepObj.step}回目 (+${stepObj.amount}g) ｜ 次 ${nextStepObj.timeLabel}`;
+            } else {
+              timerGuideEl.textContent = `${stepObj.step}回目 (+${stepObj.amount}g) ｜ 最終注湯`;
+            }
+          }
+
+          // リスト行のハイライトを軽量更新
+          const rows = recipeListEl.querySelectorAll('[data-step-row]');
+          rows.forEach((row) => {
+            const rowStep = Number(row.getAttribute('data-step-row'));
+            const dot = row.querySelector('span');
+            const amountEl = row.querySelector('strong');
+
+            if (rowStep === activeStepNum) {
+              row.className = 'flex items-center justify-between px-3 py-1.5 rounded-lg border text-xs sm:text-[13px] transition-colors duration-200 bg-caramel-500/20 border-caramel-500/70 text-cream-50 shadow-sm';
+              if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-caramel-400 animate-pulse';
+              if (amountEl) amountEl.className = 'text-sm sm:text-[15px] font-bold text-caramel-400';
+            } else if (rowStep < activeStepNum) {
+              row.className = 'flex items-center justify-between px-3 py-1.5 rounded-lg border text-xs sm:text-[13px] transition-colors duration-200 border-transparent text-cream-400/70';
+              if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-espresso-600';
+              if (amountEl) amountEl.className = 'text-sm sm:text-[15px] font-bold text-cream-400/80';
+            } else {
+              row.className = 'flex items-center justify-between px-3 py-1.5 rounded-lg border text-xs sm:text-[13px] transition-colors duration-200 border-transparent text-cream-100';
+              if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-espresso-600';
+              if (amountEl) amountEl.className = 'text-sm sm:text-[15px] font-bold text-cream-50';
+            }
+          });
+        }
+      }
+
+      // --- 注湯タイミング到達時のチャイム判定 ---
+      function checkTimingChimes(currentSec) {
+        const { steps } = calculateRecipe();
+        steps.forEach((s) => {
+          if (currentSec >= s.sec && !state.triggeredSteps.has(`step-${s.step}`)) {
+            state.triggeredSteps.add(`step-${s.step}`);
+            playChime(false);
+          }
+        });
+
+        if (currentSec >= TARGET_SECONDS && !state.triggeredSteps.has('finish')) {
+          state.triggeredSteps.add('finish');
+          playChime(true);
+        }
+      }
+
+      // --- メインアニメーションループ ---
+      function timerTick(timestamp) {
+        if (!state.isRunning) return;
+
+        if (state.lastTimestamp !== null) {
+          const delta = timestamp - state.lastTimestamp;
+          if (state.countdownMs > 0) {
+            state.countdownMs -= delta;
+            if (state.countdownMs <= 0) {
+              // カウントダウン終了時に余剰分を本タイマーへ引き継いで0:00開始
+              state.elapsedMs += Math.abs(state.countdownMs);
+              state.countdownMs = 0;
+            }
+          } else {
+            state.elapsedMs += delta;
+          }
+        }
+        state.lastTimestamp = timestamp;
+
+        if (state.countdownMs === 0) {
+          const currentSec = Math.floor(state.elapsedMs / 1000);
+          checkTimingChimes(currentSec);
+        }
+        updateTimerVisuals();
+
+        state.rafId = requestAnimationFrame(timerTick);
+      }
+
+      // --- スタート / 一時停止トグル ---
+      function toggleTimer() {
+        initAudio();
+        if (state.isRunning) {
+          // 一時停止
+          state.isRunning = false;
+          state.lastTimestamp = null;
+          releaseWakeLock();
+          if (state.rafId) {
+            cancelAnimationFrame(state.rafId);
+            state.rafId = null;
+          }
+          startPauseBtn.textContent = '再開';
+          startPauseBtn.classList.remove('bg-amber-600', 'text-cream-50');
+          startPauseBtn.classList.add('bg-caramel-500', 'text-espresso-950');
+          updateTimerVisuals();
+        } else {
+          // 初回スタート時（0:00かつ待機時間未設定）は3秒インターバルをセット
+          if (state.elapsedMs === 0 && state.countdownMs === 0) {
+            state.countdownMs = 3000;
+          }
+
+          // スタート / 再開（画面の常時点灯をリクエスト）
+          state.isRunning = true;
+          state.lastTimestamp = performance.now();
+          requestWakeLock();
+          startPauseBtn.textContent = '一時停止';
+          startPauseBtn.classList.remove('bg-caramel-500', 'text-espresso-950');
+          startPauseBtn.classList.add('bg-amber-600', 'text-cream-50');
+
+          if (state.countdownMs === 0) {
+            checkTimingChimes(Math.floor(state.elapsedMs / 1000));
+          }
+          updateTimerVisuals();
+          state.rafId = requestAnimationFrame(timerTick);
+        }
+      }
+
+      // --- タイマーリセット ---
+      function resetTimer() {
+        state.isRunning = false;
+        state.countdownMs = 0;
+        state.elapsedMs = 0;
+        state.lastTimestamp = null;
+        state.triggeredSteps.clear();
+        releaseWakeLock();
+
+        if (state.rafId) {
+          cancelAnimationFrame(state.rafId);
+          state.rafId = null;
+        }
+
+        startPauseBtn.textContent = 'スタート';
+        startPauseBtn.classList.remove('bg-amber-600', 'text-cream-50');
+        startPauseBtn.classList.add('bg-caramel-500', 'text-espresso-950');
+
+        renderRecipeAndMarkers();
+      }
+
+      // --- イベントリスナー設定 ---
+      segButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const setting = btn.getAttribute('data-setting');
+          const value = btn.getAttribute('data-value');
+          state[setting] = value;
+
+          // 同グループのボタンスタイル更新
+          document.querySelectorAll(`.seg-btn[data-setting="${setting}"]`).forEach((b) => {
+            if (b.getAttribute('data-value') === value) {
+              b.className = 'seg-btn py-1 text-xs font-semibold rounded-lg transition-all bg-caramel-500 text-espresso-950 shadow';
+            } else {
+              b.className = 'seg-btn py-1 text-xs font-semibold rounded-lg transition-all text-cream-300 hover:text-cream-50';
+            }
+          });
+
+          renderRecipeAndMarkers();
+        });
+      });
+
+      startPauseBtn.addEventListener('click', toggleTimer);
+      resetBtn.addEventListener('click', resetTimer);
+
+      muteBtn.addEventListener('click', () => {
+        state.isMuted = !state.isMuted;
+        if (state.isMuted) {
+          iconSoundOn.classList.add('hidden');
+          iconSoundOff.classList.remove('hidden');
+        } else {
+          iconSoundOn.classList.remove('hidden');
+          iconSoundOff.classList.add('hidden');
+          initAudio();
+        }
+      });
+
+      // --- 初期描画 ---
+      renderRecipeAndMarkers();
+    })();
+  </script>
+</body>
+</html>
